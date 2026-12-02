@@ -22,10 +22,43 @@ jobs:
         uses: actions/checkout@v6
       - name: Prepare verified static website
         run: |
-          mkdir -p _site
-          for archive in qin-lineup-lab-data-*.zip qin-lineup-lab-github-pages.zip; do
-            if [ -f "$archive" ]; then python3 -m zipfile -e "$archive" _site; fi
-          done
+          python3 - <<'PY'
+          from contextlib import ExitStack
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import json
+
+          main = Path('qin-lineup-lab-github-pages.zip')
+          target = Path('_site')
+          target.mkdir(exist_ok=True)
+          paths = sorted(Path('.').glob('qin-lineup-lab-data-*.zip')) + [main]
+          with ExitStack() as stack:
+              archives = [stack.enter_context(ZipFile(path)) for path in paths]
+              manifest = archives[-1].read('release-manifest.json')
+              spec = json.loads(manifest)
+              if not spec.get('publishFileList'):
+                  for archive in archives:
+                      archive.extractall(target)
+              else:
+                  available = {member: archive for archive in archives for member in archive.namelist()}
+                  total = sum(entry['bytes'] for entry in spec['files']) + len(manifest)
+                  if total >= 1_000_000_000:
+                      raise ValueError(f'Site requires {total} bytes')
+                  for entry in spec['files']:
+                      name = entry['path']
+                      path = PurePosixPath(name)
+                      if path.is_absolute() or '..' in path.parts:
+                          raise ValueError(f'Unsafe website path: {name}')
+                      data = available[name].read(name)
+                      if len(data) != entry['bytes'] or sha256(data).hexdigest() != entry['sha256']:
+                          raise ValueError(f'Release integrity check failed: {name}')
+                      file = target / path
+                      file.parent.mkdir(parents=True, exist_ok=True)
+                      file.write_bytes(data)
+                  (target / 'release-manifest.json').write_bytes(manifest)
+                  print(f'Verified {len(spec["files"])} files ({total} bytes)')
+          PY
           test -f _site/index.html
           test -f _site/bench/index.json
           test -f _site/web-data/manifest.json
