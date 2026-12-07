@@ -1,5 +1,5 @@
-<!-- v4.1.2-20261206113022 -->
-# 秦时阵容实验室 v4.1.2
+<!-- v4.1.3-20261207054917 -->
+# 秦时阵容实验室 v4.1.3
 
 [打开平台](https://wuyulong1020-max.github.io/qin-lineup-lab/) · [使用手册](https://wuyulong1020-max.github.io/qin-lineup-lab/player-guide.txt)
 
